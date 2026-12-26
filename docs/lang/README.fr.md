@@ -6,24 +6,24 @@
 
 > Version anglaise : seule la [version anglaise](../../README.md) fait foi.
 
-## 1. Tester (30 secondes, sans installation)
+## 1. Tester (3 minutes, sans installation)
 
 1. Ouvrez l'onglet **Actions** de ce dépôt.
 2. Choisissez **launchtest** dans la liste de gauche.
 3. Cliquez sur **Run workflow**, ouvrez l'exécution terminée et lisez le **Summary**.
 
-Vous pouvez aussi commenter `/launchtest` sur une issue (propriétaire, membres et collaborateurs uniquement).
+Le bouton demande un accès en écriture au dépôt. Sans cet accès, ouvrez la dernière exécution (le test tourne aussi chaque lundi) ou forkez le dépôt. Le propriétaire, les membres et les collaborateurs peuvent aussi commenter `/launchtest` sur une issue.
 
-### Résultat (exécution réelle du 4 déc. 2026)
+### Résultat (exécution réelle du 26 déc. 2026)
 
-| Image | Taille | Tourne en tant que | npm dedans |
-|---|---:|---:|:---:|
-| Mono-étage classique, `node:26` | 426 MB | root (UID 0) | oui |
-| Mono-étage, `node:26-alpine` | 61 MB | root (UID 0) | oui |
-| **Ce dépôt** | **60 MB** | **utilisateur non privilégié (UID 1001)** | **non** |
+| Image | Téléchargement | Décompressée | Tourne en tant que | npm dedans | apk dedans | CVE critiques / élevées |
+|---|---:|---:|---:|:---:|:---:|:---:|
+| Mono-étage classique, `node:26` | 445 MB | 1346 MB | root (UID 0) | oui | non | 14 / 126 |
+| Mono-étage, `node:26-alpine` | 63 MB | 192 MB | root (UID 0) | oui | oui | 0 / 26 |
+| **Ce dépôt** | **60 MB** | **170 MB** | **utilisateur non privilégié (UID 1001)** | **non** | oui | **0 / 3** |
 
-- **Poids :** 366 Mo économisés (85 %) par rapport à l'image classique. Face à l'Alpine mono-étage, le gain n'est que d'environ 1 Mo : c'est Alpine qui allège l'image, pas le multi-stage.
-- **Sécurité :** le processus n'est pas root, le gestionnaire de paquets est supprimé, les scripts d'installation sont désactivés et `tini` gère les signaux.
+- **Poids :** 1 176 Mo de moins (87 %) une fois décompressée, par rapport à l'image classique. Face à l'Alpine mono-étage, le gain est de 22 Mo, grâce au retrait de npm : c'est surtout Alpine qui allège l'image.
+- **Sécurité :** le processus n'est pas root et ne peut pas réécrire son propre code, npm et yarn sont retirés, les scripts d'installation sont désactivés et `tini` gère les signaux. `apk`, le gestionnaire de paquets d'Alpine, reste présent.
 - Chaque exécution mesure à nouveau ; vos chiffres peuvent différer légèrement.
 
 ## 2. Installer et utiliser
@@ -45,16 +45,16 @@ L'application d'exemple répond sur `http://localhost:3000/health`. Pour votre p
 |---|---|
 | `deps` | Installe uniquement les dépendances de production, scripts désactivés |
 | `build` | Installe les dépendances de développement et construit dans `dist/` |
-| `runtime` | Copie le résultat, retire npm et yarn, tourne sous l'utilisateur `nodejs` |
+| `rootfs` | Prépare le système : ajoute `tini`, retire npm et yarn |
+| `runtime` | Repart de zéro, copie le résultat, tourne sous l'utilisateur `nodejs` |
 
 ## 4. Limites
 
 - L'application d'exemple est volontairement minuscule ; une vraie application pèse plus.
+- Les scripts d'installation sont désactivés : les modules natifs qui en ont besoin (`bcrypt` par exemple) peuvent ne pas fonctionner sans adaptation.
 - Cela réduit le risque mais ne garantit pas la sécurité : analysez votre image finale et mettez à jour les images de base.
 - Failles de sécurité : voir [SECURITY.md](../../SECURITY.md).
 
 ## Licence
 
-[PolyForm Strict 1.0.0](../../LICENSE) : gratuit pour un usage personnel et non commercial. **Il est interdit de le distribuer ou d'en faire des modifications ou œuvres dérivées.** Un usage commercial nécessite une licence séparée de l'auteur : ouvrez une issue.
-
-Remarque : GitHub permet à chacun de forker un dépôt public selon ses conditions d'utilisation ; la licence s'applique toujours à l'usage du fork.
+[MIT](../../LICENSE) : vous pouvez utiliser, modifier et distribuer ce projet, y compris à des fins commerciales, en conservant la mention de copyright et le texte de la licence.

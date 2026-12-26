@@ -19,7 +19,7 @@ pull_mb() { docker save "lt-$1" | gzip -1 | wc -c | mb; }
 disk_mb() { docker history -H=false --format '{{.Size}}' "lt-$1" | mb; }
 uid() { docker run --rm --entrypoint id "lt-$1" -u 2>/dev/null || echo "?"; }
 has() { docker run --rm --entrypoint sh "lt-$1" -c "command -v $2 >/dev/null && echo yes || echo no" 2>/dev/null || echo "?"; }
-grype() { docker run --rm -v "$tmp:/scan" -e GRYPE_DB_CACHE_DIR=/scan/db "$GRYPE" "$@"; }
+grype() { docker run --rm --user "$(id -u):$(id -g)" -v "$tmp:/scan" -e GRYPE_DB_CACHE_DIR=/scan/db "$GRYPE" "$@"; }
 # Prints "critical / high", or "n/a" if the scan did not work. Never a fake 0.
 cves() {
   docker save "lt-$1" -o "$tmp/$1.tar" &&
@@ -29,9 +29,11 @@ cves() {
     echo "n/a"
 }
 
-build naive  examples/single-stage-node/Dockerfile
-build alpine examples/single-stage-alpine/Dockerfile
-build secure Dockerfile
+build naive examples/single-stage-node/Dockerfile & naive=$!
+build alpine examples/single-stage-alpine/Dockerfile & alpine=$!
+build secure Dockerfile & secure=$!
+grype db update -q >/dev/null 2>&1 & db=$!
+for pid in $naive $alpine $secure; do wait "$pid" || exit 1; done
 
 # The image must start and answer with a read-only disk and no privileges.
 docker run -d --name lt-run --read-only --cap-drop ALL --security-opt no-new-privileges lt-secure >/dev/null || fail "container start"
@@ -48,7 +50,7 @@ if docker exec lt-run sh -c '[ -w /app/dist/server.js ] || [ -w /app/node_module
 [ "$(uid secure)" = 1001 ] || fail "the image does not run as UID 1001"
 [ "$(has secure npm)" = no ] || fail "npm is still in the image"
 
-grype db update -q >/dev/null 2>&1 || echo "> CVE database could not be downloaded."
+wait "$db" || echo "> CVE database could not be downloaded."
 
 row() { echo "| $1 | $(pull_mb "$2") | $(disk_mb "$2") | $(uid "$2") | $(has "$2" npm) | $(has "$2" apk) | $(cves "$2") |"; }
 row "Single stage, node:26" naive >"$tmp/1.row" &
