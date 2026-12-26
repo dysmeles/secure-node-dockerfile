@@ -2,10 +2,13 @@ name: launchtest
 
 # One click: Actions tab -> "launchtest" -> "Run workflow".
 # Or comment /launchtest on any issue or pull request.
+# It also runs every Monday, so anyone can read recent results.
 # Nothing to install: GitHub builds and measures everything.
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "23 5 * * 1"
   issue_comment:
     types: [created]
 
@@ -14,7 +17,7 @@ permissions:
 
 jobs:
   launchtest:
-    if: github.event_name == 'workflow_dispatch' || (startsWith(github.event.comment.body, '/launchtest') && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association))
+    if: github.event_name != 'issue_comment' || (startsWith(github.event.comment.body, '/launchtest') && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -23,4 +26,5 @@ jobs:
         with:
           ref: ${{ github.ref }}
       - name: Run the simulation
+        shell: bash # turns on pipefail, so a failing script fails the job
         run: sh scripts/launchtest.sh | tee -a "$GITHUB_STEP_SUMMARY"
