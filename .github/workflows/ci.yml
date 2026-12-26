@@ -39,13 +39,19 @@ jobs:
         env:
           EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
       - run: docker build -t node-health-app:test .
-      - name: Start the image and wait for its health check
+      - name: Start the image, wait for its health check, then stop it cleanly
         run: |
           docker run -d --name app --read-only --cap-drop ALL --security-opt no-new-privileges \
             --health-interval 2s node-health-app:test
           for _ in $(seq 30); do
             status=$(docker inspect app --format '{{.State.Health.Status}}')
-            if [ "$status" = healthy ]; then exit 0; fi
+            if [ "$status" = healthy ]; then
+              docker stop app
+              code=$(docker inspect app --format '{{.State.ExitCode}}')
+              echo "exit code after docker stop: $code"
+              test "$code" = 0
+              exit
+            fi
             sleep 1
           done
           docker logs app

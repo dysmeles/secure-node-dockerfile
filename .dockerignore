@@ -1,10 +1,18 @@
-node_modules
-npm-debug.log
-yarn-error.log
+**/node_modules
+**/npm-debug.log
+**/yarn-error.log
 .git
 .gitignore
-.env
-.env.*
+# Secrets, in any folder
+**/.env
+**/.env.*
+**/.npmrc
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/id_rsa*
+**/id_ed25519*
 Dockerfile
 docker-compose*.yml
 .dockerignore

@@ -16,3 +16,13 @@ const server = http.createServer((request, response) => {
 server.listen(port, "0.0.0.0", () => {
   console.log(`Server listening on port ${port}`);
 });
+
+// docker stop sends SIGTERM: stop accepting requests and let the current ones finish.
+function shutdown() {
+  server.close(() => process.exit(0));
+  // Docker kills the container after 10 seconds, so do not wait longer than that.
+  setTimeout(() => process.exit(1), 8000).unref();
+}
+
+process.once("SIGTERM", shutdown);
+process.once("SIGINT", shutdown);

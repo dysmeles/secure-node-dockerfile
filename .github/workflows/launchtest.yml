@@ -1,7 +1,9 @@
 name: launchtest
 
 # One click: Actions tab -> "launchtest" -> "Run workflow".
-# Or comment /launchtest on any issue or pull request.
+# Or comment /launchtest on any issue: it tests the main branch.
+# Pull requests that touch the image are tested automatically. A comment never
+# runs a pull request's code, because comment runs have the rights of main.
 # It also runs every Monday, so anyone can read recent results.
 # Nothing to install: GitHub builds and measures everything.
 
@@ -9,6 +11,15 @@ on:
   workflow_dispatch:
   schedule:
     - cron: "23 5 * * 1"
+  pull_request:
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - package*.json
+      - src/**
+      - examples/**
+      - scripts/launchtest.sh
+      - .github/workflows/launchtest.yml
   issue_comment:
     types: [created]
 
@@ -17,14 +28,14 @@ permissions:
 
 jobs:
   launchtest:
-    if: github.event_name != 'issue_comment' || (startsWith(github.event.comment.body, '/launchtest') && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association))
+    if: github.event_name != 'issue_comment' || (!github.event.issue.pull_request && startsWith(github.event.comment.body, '/launchtest') && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         env:
           GIT_DEFAULT_HASH: sha256
         with:
-          ref: ${{ github.ref }}
+          ref: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/head', github.event.number) || github.ref }}
       - name: Run the simulation
         shell: bash # turns on pipefail, so a failing script fails the job
         run: sh scripts/launchtest.sh | tee -a "$GITHUB_STEP_SUMMARY"
