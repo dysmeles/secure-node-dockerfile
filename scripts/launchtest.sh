@@ -2,7 +2,7 @@
 # launchtest: builds this repo's image next to two common alternatives and
 # prints REAL measured numbers (size, user, shipped tooling, known CVEs).
 # Runs on a GitHub runner. Nothing to install on your machine.
-# Fails if an image does not build, or if this repo's image does not work.
+# Fails if an image does not build, if this repo's image does not work, or if a CVE scan fails.
 set -u
 cd "$(dirname "$0")/.."
 
@@ -19,7 +19,7 @@ pull_mb() { docker save "lt-$1" | gzip -1 | wc -c | mb; }
 disk_mb() { docker history -H=false --format '{{.Size}}' "lt-$1" | mb; }
 uid() { docker run --rm --entrypoint id "lt-$1" -u 2>/dev/null || echo "?"; }
 has() { docker run --rm --entrypoint sh "lt-$1" -c "command -v $2 >/dev/null && echo yes || echo no" 2>/dev/null || echo "?"; }
-grype() { docker run --rm --user "$(id -u):$(id -g)" -v "$tmp:/scan" -e GRYPE_DB_CACHE_DIR=/scan/db "$GRYPE" "$@"; }
+grype() { docker run --rm --user "$(id -u):$(id -g)" -v "$tmp:/scan" -e HOME=/scan -e TMPDIR=/scan -e GRYPE_DB_CACHE_DIR=/scan/db "$GRYPE" "$@"; }
 # Prints "critical / high", or "n/a" if the scan did not work. Never a fake 0.
 cves() {
   docker save "lt-$1" -o "$tmp/$1.tar" &&
@@ -32,7 +32,7 @@ cves() {
 build naive examples/single-stage-node/Dockerfile & naive=$!
 build alpine examples/single-stage-alpine/Dockerfile & alpine=$!
 build secure Dockerfile & secure=$!
-grype db update -q >/dev/null 2>&1 & db=$!
+grype db update -q >"$tmp/db.log" 2>&1 & db=$!
 for pid in $naive $alpine $secure; do wait "$pid" || exit 1; done
 
 # The image must start and answer with a read-only disk and no privileges.
@@ -50,7 +50,7 @@ if docker exec lt-run sh -c '[ -w /app/dist/server.js ] || [ -w /app/node_module
 [ "$(uid secure)" = 1001 ] || fail "the image does not run as UID 1001"
 [ "$(has secure npm)" = no ] || fail "npm is still in the image"
 
-wait "$db" || echo "> CVE database could not be downloaded."
+wait "$db" || { echo "CVE database could not be downloaded:"; cat "$tmp/db.log"; }
 
 row() { echo "| $1 | $(pull_mb "$2") | $(disk_mb "$2") | $(uid "$2") | $(has "$2" npm) | $(has "$2" apk) | $(cves "$2") |"; }
 row "Single stage, node:26" naive >"$tmp/1.row" &
@@ -72,3 +72,5 @@ echo "- CVEs are known vulnerabilities found by Grype today. 0 does not mean the
 echo "- This repo's image also started with a read-only disk and no capabilities, and answered on /health."
 echo
 echo "Numbers come from this run, not from the README."
+
+if grep -q "n/a" "$tmp"/*.row; then echo; cat "$tmp"/*.scan.log; fail "CVE scan"; fi
