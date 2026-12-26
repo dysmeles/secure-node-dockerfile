@@ -47,6 +47,10 @@ docker run --rm -p 3000:3000 --read-only --tmpfs /tmp --cap-drop ALL --security-
 
 The app cannot write inside `/app`. If yours needs to write files, use `/tmp` or a volume.
 
+Handle `SIGTERM` in your app, as `src/server.js` does, so `docker stop` does not cut requests in progress.
+
+`.dockerignore` keeps `.env`, `.npmrc` and key files out of the build. If you install from a private registry, pass your `.npmrc` as a [build secret](https://docs.docker.com/build/building/secrets/) instead of copying it.
+
 ## 3. What is inside
 
 | Stage | Role |
