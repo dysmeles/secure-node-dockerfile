@@ -35,7 +35,7 @@ jobs:
         env:
           GIT_DEFAULT_HASH: sha256
         with:
-          ref: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/head', github.event.number) || github.ref }}
+          ref: ${{ github.ref }}
       - name: Run the simulation
         shell: bash # turns on pipefail, so a failing script fails the job
         run: sh scripts/launchtest.sh | tee -a "$GITHUB_STEP_SUMMARY"
